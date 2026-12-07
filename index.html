@@ -1,5 +1,6 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>撿紅點計分器 V2.3</title><style>
 :root{color-scheme:light dark;--accent:#16835d;--line:#8885}*{box-sizing:border-box}body{font:16px system-ui,sans-serif;margin:auto;max-width:760px;padding:16px;background:Canvas;color:CanvasText}h1{font-size:25px;margin:8px 0}h2{font-size:19px;margin:0 0 12px}section{border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;padding:10px;background:Canvas}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}.primary{background:var(--accent);color:white;border:0;width:100%;font-weight:bold;padding:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:12px;overflow-wrap:anywhere}.big{font-size:28px;font-weight:bold}.pos{color:#16835d}.neg{color:#d64a4a}small,.muted{opacity:.75}.entry{display:grid;grid-template-columns:minmax(0,1fr) 100px 65px;align-items:center;gap:8px;margin:10px 0}.entry input{width:100%}.entry span:last-child{text-align:right;font-weight:bold}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}td:first-child,th:first-child{text-align:left}.scroll{overflow-x:auto}label{display:block;margin:8px 0}#total{width:110px}#status{padding:10px 0;font-weight:bold}select{max-width:100%}svg{width:100%;height:auto} @media(prefers-color-scheme:dark){.pos{color:#55d6a0}.neg{color:#ff8585}}
+.player-name{width:100%;min-height:44px;padding:6px 8px}
 .entry span:first-child{overflow-wrap:anywhere}
 #storage{margin:10px 0 0}
 #history button{min-height:44px}
@@ -11,7 +12,7 @@
 <button id="recoverStorage" hidden>保留可讀取的紀錄並復原</button>
 <button id="pendingBackup" hidden>匯出待儲存的資料</button>
 </div></section>
-<section><h2>牌局管理</h2><select id="sessions"></select><div class="actions"><button id="new">新增牌局</button><button id="deleteSession" style="color:#d64a4a">刪除牌局</button><button id="rename">修改玩家姓名</button><button id="theme">切換深淺色</button></div><label>遊玩人數 <select id="players"><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option></select></label><small id="playerHint"></small></section>
+<section><h2>牌局管理</h2><select id="sessions"></select><div class="actions"><button id="new">新增牌局</button><button id="deleteSession" style="color:#d64a4a">刪除牌局</button><button id="theme">切換深淺色</button></div><label>遊玩人數 <select id="players"><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option></select></label><small id="playerHint"></small></section>
 <section><h2>即時排名 <small id="roundcount"></small></h2><div id="ranking" class="grid"></div></section>
 <section><h2>歷史紀錄</h2><div class="scroll" id="history"></div><div class="actions"><button id="copy">複製戰績</button><button id="csv">匯出 CSV</button></div></section>
 <section><h2>本場統計</h2><div id="stats" class="scroll"></div><h2 style="margin-top:18px">累計分數走勢</h2><div id="chart"></div></section>
@@ -221,11 +222,66 @@ function playerHint() {
 function el(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
 const fmt=n=>n>0?'+'+n:String(n),cls=n=>n>0?'pos':n<0?'neg':'';const net=r=>r.raw.map(n=>n-r.total/r.raw.length);
 function reset(){editing=-1;$('total').value=current().total;$('entrytitle').textContent='本局計分';$('cancel').hidden=true;$('save').textContent='確認本局計分';buildEntries();check()}
-function buildEntries(){let root=$('entries');root.replaceChildren();current().names.forEach((n,i)=>{let row=el('div',undefined,'entry'),inp=el('input');inp.type='number';inp.min=0;inp.step=1;inp.inputMode='numeric';inp.id='score'+i;inp.setAttribute('aria-label',n+' 原始分數');inp.addEventListener('input',check);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(i<current().names.length-1)$('score'+(i+1)).focus();else if(!$('save').disabled)$('save').focus()}});row.append(el('span',n),inp,el('span','—'));row.lastChild.id='net'+i;root.append(row)})}
+function buildEntries(){let root=$('entries');root.replaceChildren();current().names.forEach((n,i)=>{let row=el('div',undefined,'entry'),inp=el('input');inp.type='number';inp.min=0;inp.step=1;inp.inputMode='numeric';inp.id='score'+i;inp.setAttribute('aria-label',n+' 原始分數');inp.addEventListener('input',check);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(i<current().names.length-1)$('score'+(i+1)).focus();else if(!$('save').disabled)$('save').focus()}});row.append(playerNameLabel(n,i),inp,el('span','—'));row.lastChild.id='net'+i;root.append(row)})}
+
+function playerNameLabel(name, index) {
+  const label = el('span', name);
+  label.dataset.playerName = index;
+  return label;
+}
+
+function playerNameInput(session, index) {
+  const {id} = session;
+  const input = el('input', undefined, 'player-name');
+  input.type = 'text';
+  input.value = session.names[index];
+  input.setAttribute('aria-label', '玩家 ' + (index + 1) + ' 姓名');
+  input.enterKeyHint = 'done';
+
+  async function saveName() {
+    if (input.readOnly || busy) return;
+    const previousName = current().names[index];
+    const name = input.value.trim() || previousName;
+    input.value = name;
+    if (name === previousName) return;
+
+    input.readOnly = true;
+    try {
+      const saved = await writeState(draft => {
+        const target = draft.sessions.find(s => s.id === id);
+        if (target && index < target.names.length) target.names[index] = name;
+      });
+      if (!input.isConnected) return;
+      if (!saved) {
+        input.value = current().names[index];
+        return;
+      }
+      document.querySelectorAll('[data-player-name="' + index + '"]').forEach(label => {
+        label.textContent = name;
+      });
+      $('score' + index).setAttribute('aria-label', name + ' 原始分數');
+    } finally {
+      input.readOnly = false;
+    }
+  }
+
+  input.addEventListener('blur', saveName);
+  input.addEventListener('keydown', event => {
+    if (event.isComposing || input.readOnly) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      saveName();
+    } else if (event.key === 'Escape') {
+      input.value = current().names[index];
+    }
+  });
+  return input;
+}
+
 function check(){playerHint();let t=Number($('total').value),raw=current().names.map((_,i)=>$('score'+i).value),nums=raw.map(Number),sum=nums.reduce((a,b)=>a+b,0),ok=entryTotal(t)&&raw.every((v,i)=>v!==''&&Number.isSafeInteger(nums[i])&&nums[i]>=0),diff=t-sum;$('base').textContent=entryTotal(t)?t/current().names.length:'—';nums.forEach((n,i)=>{let e=$('net'+i);e.textContent=raw[i]!==''&&entryTotal(t)?fmt(n-t/current().names.length):'—';e.className=cls(n-t/current().names.length)});$('status').textContent=!entryTotal(t)?(Number.isSafeInteger(t)&&t>0&&t<=1000000?`總分必須能被 ${current().names.length} 人整除，請重新輸入。`:'請輸入 1 至 1000000 的整數'):`已輸入 ${sum} / ${t} 分 · `+(!ok?'請填寫所有玩家有效整數分數':diff===0?'總分正確 ✓':diff>0?`少 ${diff} 分，請核對`:`多 ${-diff} 分，請核對`);$('status').className=ok&&diff===0?'pos':'neg';$('save').disabled=busy||!(ok&&diff===0);return ok&&diff===0?{total:t,raw:nums}:null}
-function table(root,headers,rows){root.replaceChildren();let t=el('table'),h=el('tr');headers.forEach(v=>h.append(el('th',v)));t.append(h);rows.forEach(row=>{let tr=el('tr');row.forEach(v=>{let td=el('td');if(v instanceof Node)td.append(v);else td.textContent=v;tr.append(td)});t.append(tr)});root.append(t)}
-function render(){let s=current(),tot=s.names.map(()=>0),series=[[...tot]],wins=s.names.map(()=>0),best=s.names.map(()=>null),worst=s.names.map(()=>null),streak=s.names.map(()=>0),long=s.names.map(()=>0);s.rounds.forEach(r=>{net(r).forEach((v,i)=>{tot[i]+=v;wins[i]+=v>0?1:0;streak[i]=v>0?streak[i]+1:0;long[i]=Math.max(long[i],streak[i]);best[i]=best[i]===null?v:Math.max(best[i],v);worst[i]=worst[i]===null?v:Math.min(worst[i],v)});series.push([...tot])});$('sessions').replaceChildren();state.sessions.forEach(x=>{let o=el('option',x.date+'（'+x.rounds.length+' 局）');o.value=x.id;$('sessions').append(o)});$('sessions').value=s.id;$('players').value=s.names.length;$('players').disabled=!!s.rounds.length;playerHint();$('roundcount').textContent=`已完成 ${s.rounds.length} 局`;$('ranking').replaceChildren();tot.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v).forEach(({v,i})=>{let d=el('div',undefined,'tile');d.append(el('div',s.names[i]),el('div',fmt(v),'big '+cls(v)),el('small','第 '+(1+tot.filter(x=>x>v).length)+' 名'));$('ranking').append(d)});table($('history'),['局','操作','總分',...s.names],s.rounds.map((r,i)=>{let b=el('button','修改');b.onclick=()=>{if(busy||!leave())return;editing=i;$('total').value=r.total;buildEntries();r.raw.forEach((v,j)=>$('score'+j).value=v);$('entrytitle').textContent='修改第 '+(i+1)+' 局';$('save').textContent='儲存修改';$('cancel').hidden=false;check();$('entrytitle').scrollIntoView({behavior:'smooth'})};return [i+1,b,r.total,...net(r).map(v=>el('span',fmt(v),cls(v)))]}).reverse());table($('stats'),['玩家','正分局','最高','最低','連續正分'],s.names.map((n,i)=>[n,wins[i],best[i]===null?'—':fmt(best[i]),worst[i]===null?'—':fmt(worst[i]),long[i]]));draw(series,s.names);$('undo').disabled=!s.rounds.length;renderStorage()}
-function draw(data,n){let root=$('chart');root.replaceChildren();if(data.length<2){root.textContent='完成第一局後顯示走勢';return}let ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 340 180');let max=Math.max(1,...data.flat().map(Math.abs)),colors=['#16835d','#d64a4a','#3478d4','#b27a18'];function line(points,color){let p=document.createElementNS(ns,'polyline');p.setAttribute('points',points);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width','2');svg.append(p)}line('10,90 330,90','#888');n.forEach((_,i)=>line(data.map((r,j)=>`${10+320*j/(data.length-1)},${90-78*r[i]/max}`).join(' '),colors[i]));root.append(svg);n.forEach((v,i)=>{let e=el('span','● '+v+'　');e.style.color=colors[i];root.append(e)})}
+function table(root,headers,rows){root.replaceChildren();let t=el('table'),h=el('tr');headers.forEach(v=>{let th=el('th');th.append(v);h.append(th)});t.append(h);rows.forEach(row=>{let tr=el('tr');row.forEach(v=>{let td=el('td');if(v instanceof Node)td.append(v);else td.textContent=v;tr.append(td)});t.append(tr)});root.append(t)}
+function render(){let s=current(),tot=s.names.map(()=>0),series=[[...tot]],wins=s.names.map(()=>0),best=s.names.map(()=>null),worst=s.names.map(()=>null),streak=s.names.map(()=>0),long=s.names.map(()=>0);s.rounds.forEach(r=>{net(r).forEach((v,i)=>{tot[i]+=v;wins[i]+=v>0?1:0;streak[i]=v>0?streak[i]+1:0;long[i]=Math.max(long[i],streak[i]);best[i]=best[i]===null?v:Math.max(best[i],v);worst[i]=worst[i]===null?v:Math.min(worst[i],v)});series.push([...tot])});$('sessions').replaceChildren();state.sessions.forEach(x=>{let o=el('option',x.date+'（'+x.rounds.length+' 局）');o.value=x.id;$('sessions').append(o)});$('sessions').value=s.id;$('players').value=s.names.length;$('players').disabled=!!s.rounds.length;playerHint();$('roundcount').textContent=`已完成 ${s.rounds.length} 局`;$('ranking').replaceChildren();tot.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v).forEach(({v,i})=>{let d=el('div',undefined,'tile');d.append(playerNameInput(s,i),el('div',fmt(v),'big '+cls(v)),el('small','第 '+(1+tot.filter(x=>x>v).length)+' 名'));$('ranking').append(d)});table($('history'),['局','操作','總分',...s.names.map(playerNameLabel)],s.rounds.map((r,i)=>{let b=el('button','修改');b.onclick=()=>{if(busy||!leave())return;editing=i;$('total').value=r.total;buildEntries();r.raw.forEach((v,j)=>$('score'+j).value=v);$('entrytitle').textContent='修改第 '+(i+1)+' 局';$('save').textContent='儲存修改';$('cancel').hidden=false;check();$('entrytitle').scrollIntoView({behavior:'smooth'})};return [i+1,b,r.total,...net(r).map(v=>el('span',fmt(v),cls(v)))]}).reverse());table($('stats'),['玩家','正分局','最高','最低','連續正分'],s.names.map((n,i)=>[playerNameLabel(n,i),wins[i],best[i]===null?'—':fmt(best[i]),worst[i]===null?'—':fmt(worst[i]),long[i]]));draw(series,s.names);$('undo').disabled=!s.rounds.length;renderStorage()}
+function draw(data,n){let root=$('chart');root.replaceChildren();if(data.length<2){root.textContent='完成第一局後顯示走勢';return}let ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 340 180');let max=Math.max(1,...data.flat().map(Math.abs)),colors=['#16835d','#d64a4a','#3478d4','#b27a18'];function line(points,color){let p=document.createElementNS(ns,'polyline');p.setAttribute('points',points);p.setAttribute('fill','none');p.setAttribute('stroke',color);p.setAttribute('stroke-width','2');svg.append(p)}line('10,90 330,90','#888');n.forEach((_,i)=>line(data.map((r,j)=>`${10+320*j/(data.length-1)},${90-78*r[i]/max}`).join(' '),colors[i]));root.append(svg);n.forEach((v,i)=>{let e=el('span');e.append('● ',playerNameLabel(v,i),'　');e.style.color=colors[i];root.append(e)})}
 function dirty() {
   return editing !== -1 || current().names.some((_, i) => $('score' + i).value !== '');
 }
@@ -242,6 +298,7 @@ function refresh() {
 async function act(update, after = refresh, recover = false) {
   if (busy) return;
   busy = true;
+  $('ranking').inert = true;
   const inputs = [$('total'), ...$('entries').querySelectorAll('input')];
   inputs.forEach(input => input.readOnly = true);
   check();
@@ -249,6 +306,7 @@ async function act(update, after = refresh, recover = false) {
     if (await writeState(update, recover)) after();
   } finally {
     busy = false;
+    $('ranking').inert = false;
     inputs.forEach(input => input.readOnly = false);
     $('sessions').value = state.active;
     $('players').value = current().names.length;
@@ -333,17 +391,6 @@ $('deleteSession').onclick = () => {
     draft.active = draft.sessions[Math.min(index, draft.sessions.length - 1)].id;
   });
 };
-$('rename').onclick = () => {
-  if (busy || !leave()) return;
-  const next = [];
-  for (const [index, name] of current().names.entries()) {
-    const value = prompt(`玩家 ${index + 1} 姓名（本場所有紀錄同步更新）`, name);
-    if (!value?.trim()) return;
-    next.push(value.trim());
-  }
-  return act(draft => { current(draft).names = next; });
-};
-
 $('reloadStorage').onclick = () => {
   if (busy) return;
   const latest = readStorage();
